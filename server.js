@@ -412,7 +412,7 @@ const server = http.createServer(async (req, res) => {
       if (!dbUser.active) return sendJson(res, 403, { error: 'Account disabled by Super Admin', code: 401 });
       if (auth.role !== 'super_admin') dbUser.lastMobileSeen = Date.now();
     }
-    const qFid = url.searchParams.get('fid');
+    const qFid = new URL(req.url, 'http://localhost').searchParams.get('fid');
     const fid = auth.role === 'super_admin' ? (qFid || (db.factories[0] && db.factories[0].id)) : auth.factoryId;
     const f = db.factories.find(x => x.id === fid);
     if (!f) return sendJson(res, 404, { error: 'Factory not found' });
