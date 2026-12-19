@@ -179,31 +179,6 @@ th{color:#94a3b8;font-size:11px;text-transform:uppercase}
       <h2>Factories (Live Status &amp; License Control)</h2>
       <table><thead><tr><th>Factory</th><th>ID</th><th>API Key</th><th>PC Status</th><th>Mobiles</th><th>License</th><th>Action</th></tr></thead><tbody id="fBody"></tbody></table>
     </div>
-    <div id="cfgBox" class="card" style="display:none;border:2px solid #0284c7">
-      <h2 id="cfgTitle">Remote PC Settings</h2>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-        <div><small>Mill Name</small><input id="cMill"></div>
-        <div><small>Module COM Port</small><input id="cCom"></div>
-        <div><small>Baud Rate</small><input id="cBaud"></div>
-        <div><small>Poll (ms)</small><input id="cPoll"></div>
-        <div><small>Module Addrs</small><input id="cAddrs"></div>
-        <div><small>Disp 1 COM</small><input id="cD1Com"></div>
-        <div><small>Disp 1 Format</small><input id="cD1Fmt"></div>
-        <div><small>Disp 2 COM</small><input id="cD2Com"></div>
-        <div><small>Disp 2 Format</small><input id="cD2Fmt"></div>
-        <div><small>Switch Sec</small><input id="cSwSec"></div>
-        <div><small>Shift 1 Start</small><input id="cS1"></div>
-        <div><small>Shift 2 Start</small><input id="cS2"></div>
-        <div><small>Shift 3 Start</small><input id="cS3"></div>
-        <div><small>Shed 1 Looms</small><input id="cSh1"></div>
-        <div><small>Shed 2 Looms</small><input id="cSh2"></div>
-      </div>
-      <div style="margin-top:8px;display:flex;gap:8px">
-        <button class="green" onclick="saveRemoteCfg()">Save &amp; Send to Factory PC</button>
-        <button class="red" onclick="cfgBox.style.display='none'">Close</button>
-      </div>
-      <div id="cfgMsg" style="margin-top:6px;font-size:12px;font-weight:700;color:#059669"></div>
-    </div>
     <div class="card">
       <h2>Add Factory User / Mobile Login</h2>
       <input id="un" placeholder="Username (e.g. alnoor)">
@@ -233,34 +208,16 @@ function doLogin(){
   });
 }
 function logout(){ localStorage.removeItem('fe_adm_tok'); location.reload(); }
-let admTimer = null, lastOverview = null, curCfgFid = '';
+let admTimer = null;
 function showPanel(){ loginBox.style.display='none'; panel.style.display='block'; btnOut.style.display='inline-block'; loadAll(); if(!admTimer) admTimer=setInterval(loadAll, 5000); }
 function loadAll(){
   api('/api/admin/overview').then(d=>{
     if(d.error){ logout(); return; }
-    lastOverview = d;
-    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><b>'+(f.onlineMobiles||0)+'</b> online</td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="openCfg(\\''+f.id+'\\')">Settings</button><button class="blue" style="margin-right:4px" onclick="editF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\')">Edit</button><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
+    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><b>'+(f.onlineMobiles||0)+'</b> online</td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="editF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\')">Edit</button><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
     if(!uf.dataset.loaded){ uf.innerHTML = d.factories.map(f=>'<option value="'+f.id+'">'+f.name+' ('+f.id+')</option>').join(''); uf.dataset.loaded='1'; }
     uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td><span class="pill '+(u.mobileOnline?'on':'off')+'">'+(u.mobileOnline?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="chgPass(\\''+u.id+'\\',\\''+u.username+'\\')">Pass</button><button class="'+(u.active?'red':'green')+'" onclick="togU(\\''+u.id+'\\')">'+(u.active?'Disable':'Enable')+'</button></td></tr>').join('');
     dBody.innerHTML = (d.devices||[]).length ? d.devices.map(m=>'<tr><td><b>'+m.label+'</b><br><code style="font-size:10px">'+m.sid+'</code></td><td>'+m.username+'</td><td>'+m.factoryId+'</td><td><span class="pill '+(m.online?'on':'off')+'">'+(m.online?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(m.blocked?'off':'on')+'">'+(m.blocked?'PAUSED':'ALLOWED')+'</span></td><td><button class="'+(m.blocked?'green':'red')+'" onclick="togD(\\''+m.sid+'\\')">'+(m.blocked?'Allow':'Pause')+'</button></td></tr>').join('') : '<tr><td colspan="6" style="color:#64748b">Abhi koi mobile connect nahi hua...</td></tr>';
   });
-}
-function openCfg(id){
-  var f=(lastOverview&&lastOverview.factories||[]).find(x=>x.id===id); if(!f)return;
-  curCfgFid=id; cfgTitle.textContent='Remote PC Settings: '+f.name+' ('+id+')';
-  var c=f.pcConfig||{};
-  cMill.value=c.MillName||f.name||''; cCom.value=c.ModuleComPort||'COM1'; cBaud.value=c.BaudRate||9600;
-  cPoll.value=c.PollMs||1000; cAddrs.value=c.ModuleAddrs||''; cD1Com.value=c.Disp1ComPort||''; cD1Fmt.value=c.Disp1Format||'';
-  cD2Com.value=c.Disp2ComPort||''; cD2Fmt.value=c.Disp2Format||''; cSwSec.value=c.DisplaySwitchSec||5;
-  cS1.value=c.Shift1Start||'06:00'; cS2.value=c.Shift2Start||'14:00'; cS3.value=c.Shift3Start||'22:00';
-  cSh1.value=c.Shed1LoomCount||28; cSh2.value=c.Shed2LoomCount||28;
-  cfgMsg.textContent = c.MillName ? 'Loaded live PC settings.' : 'Waiting for PC sync (showing defaults)...';
-  cfgBox.style.display='block';
-}
-function saveRemoteCfg(){
-  if(!curCfgFid)return;
-  var cfg={MillName:cMill.value.trim(),ModuleComPort:cCom.value.trim(),BaudRate:parseInt(cBaud.value,10)||9600,PollMs:parseInt(cPoll.value,10)||1000,ModuleAddrs:cAddrs.value.trim(),Disp1ComPort:cD1Com.value.trim(),Disp1Format:cD1Fmt.value.trim(),Disp2ComPort:cD2Com.value.trim(),Disp2Format:cD2Fmt.value.trim(),DisplaySwitchSec:parseInt(cSwSec.value,10)||5,Shift1Start:cS1.value.trim(),Shift2Start:cS2.value.trim(),Shift3Start:cS3.value.trim(),Shed1LoomCount:parseInt(cSh1.value,10)||28,Shed2LoomCount:parseInt(cSh2.value,10)||28};
-  api('/api/admin/factory/config',{id:curCfgFid,config:cfg}).then(r=>{ cfgMsg.textContent=r.ok?'Sent! Factory PC will apply within 4 seconds.':'Error saving'; loadAll(); });
 }
 function addFactory(){ if(!fn.value||!fid.value)return; api('/api/admin/factory',{name:fn.value,id:fid.value}).then(()=>{fn.value='';fid.value='';uf.dataset.loaded='';loadAll();}); }
 function editF(id, cur){ var n=prompt('New Factory Name:', cur||''); if(!n||!n.trim())return; api('/api/admin/factory/edit',{id,name:n.trim()}).then(()=>{uf.dataset.loaded='';loadAll();}); }
@@ -449,9 +406,10 @@ const server = http.createServer(async (req, res) => {
     const dbUser = db.users.find(u => u.id === auth.uid);
     if (dbUser) {
       if (!dbUser.active) return sendJson(res, 403, { error: 'Account disabled by Super Admin', code: 401 });
-      dbUser.lastMobileSeen = Date.now();
+      if (auth.role !== 'super_admin') dbUser.lastMobileSeen = Date.now();
     }
-    const fid = auth.role === 'super_admin' ? (db.factories[0] && db.factories[0].id) : auth.factoryId;
+    const qFid = url.searchParams.get('fid');
+    const fid = auth.role === 'super_admin' ? (qFid || (db.factories[0] && db.factories[0].id)) : auth.factoryId;
     const f = db.factories.find(x => x.id === fid);
     if (!f) return sendJson(res, 404, { error: 'Factory not found' });
     if (!f.active) return sendJson(res, 403, { error: 'Factory license paused' });
