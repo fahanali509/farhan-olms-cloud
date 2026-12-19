@@ -177,7 +177,7 @@ th{color:#94a3b8;font-size:11px;text-transform:uppercase}
     </div>
     <div class="card">
       <h2>Factories (Live Status &amp; License Control)</h2>
-      <table><thead><tr><th>Factory</th><th>ID</th><th>API Key</th><th>PC Status</th><th>Mobiles</th><th>License</th><th>Action</th></tr></thead><tbody id="fBody"></tbody></table>
+      <table><thead><tr><th>Factory</th><th>ID</th><th>API Key</th><th>Remote ID</th><th>PC Status</th><th>Mobiles</th><th>License</th><th>Action</th></tr></thead><tbody id="fBody"></tbody></table>
     </div>
     <div class="card">
       <h2>Add Factory User / Mobile Login</h2>
@@ -213,14 +213,15 @@ function showPanel(){ loginBox.style.display='none'; panel.style.display='block'
 function loadAll(){
   api('/api/admin/overview').then(d=>{
     if(d.error){ logout(); return; }
-    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><b>'+(f.onlineMobiles||0)+'</b> online</td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="editF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\')">Edit</button><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
+    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><code>'+(f.remoteId||'-')+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><b>'+(f.onlineMobiles||0)+'</b> online</td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="green" style="margin-right:4px" onclick="openLive(\\''+f.id+'\\')">Open Live</button><button class="blue" style="margin-right:4px" onclick="editF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\',\\''+(f.remoteId||'')+'\\')">Edit</button><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
     if(!uf.dataset.loaded){ uf.innerHTML = d.factories.map(f=>'<option value="'+f.id+'">'+f.name+' ('+f.id+')</option>').join(''); uf.dataset.loaded='1'; }
     uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td><span class="pill '+(u.mobileOnline?'on':'off')+'">'+(u.mobileOnline?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="chgPass(\\''+u.id+'\\',\\''+u.username+'\\')">Pass</button><button class="'+(u.active?'red':'green')+'" onclick="togU(\\''+u.id+'\\')">'+(u.active?'Disable':'Enable')+'</button></td></tr>').join('');
     dBody.innerHTML = (d.devices||[]).length ? d.devices.map(m=>'<tr><td><b>'+m.label+'</b><br><code style="font-size:10px">'+m.sid+'</code></td><td>'+m.username+'</td><td>'+m.factoryId+'</td><td><span class="pill '+(m.online?'on':'off')+'">'+(m.online?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(m.blocked?'off':'on')+'">'+(m.blocked?'PAUSED':'ALLOWED')+'</span></td><td><button class="'+(m.blocked?'green':'red')+'" onclick="togD(\\''+m.sid+'\\')">'+(m.blocked?'Allow':'Pause')+'</button></td></tr>').join('') : '<tr><td colspan="6" style="color:#64748b">Abhi koi mobile connect nahi hua...</td></tr>';
   });
 }
 function addFactory(){ if(!fn.value||!fid.value)return; api('/api/admin/factory',{name:fn.value,id:fid.value}).then(()=>{fn.value='';fid.value='';uf.dataset.loaded='';loadAll();}); }
-function editF(id, cur){ var n=prompt('New Factory Name:', cur||''); if(!n||!n.trim())return; api('/api/admin/factory/edit',{id,name:n.trim()}).then(()=>{uf.dataset.loaded='';loadAll();}); }
+function openLive(id){ window.open('/app?fid='+encodeURIComponent(id)+'&adm='+encodeURIComponent(tok), '_blank'); }
+function editF(id, cur, curRid){ var n=prompt('Factory Name:', cur||''); if(n===null)return; var rid=prompt('Remote ID (RustDesk / AnyDesk):', curRid||''); if(rid===null)rid=curRid||''; api('/api/admin/factory/edit',{id,name:n.trim()||cur,remoteId:rid.trim()}).then(()=>{uf.dataset.loaded='';loadAll();}); }
 function togF(id){ api('/api/admin/factory/toggle',{id}).then(loadAll); }
 function addUser(){ if(!un.value||!up.value)return; api('/api/admin/user',{username:un.value,password:up.value,factoryId:uf.value}).then(()=>{un.value='';up.value='';loadAll();}); }
 function chgPass(id, uname){ var p=prompt('New Password for '+uname+':'); if(!p||!p.trim())return; api('/api/admin/user/password',{id,password:p.trim()}).then(()=>alert('Password updated for '+uname)); }
@@ -301,7 +302,9 @@ body{background:#f8fafc;color:#0f172a;padding-bottom:24px}
   <div id='sheds'></div>
 </div>
 <script>
-var tok = localStorage.getItem('fe_mob_tok') || '';
+var qs = new URLSearchParams(location.search);
+var admFid = qs.get('fid') || '';
+var tok = qs.get('adm') || localStorage.getItem('fe_mob_tok') || '';
 var mode = 'rpm', timer = null;
 function doLogin(){
   fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value.trim(),password:p.value})})
@@ -319,7 +322,8 @@ function ringSvg(v){
   return '<svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="#e2e8f0" stroke-width="5"/><circle cx="20" cy="20" r="15" fill="none" stroke="'+c+'" stroke-width="5" stroke-dasharray="'+circ+'" stroke-dashoffset="'+off+'" transform="rotate(-90 20 20)"/><text x="20" y="23" text-anchor="middle" font-size="9.5" font-weight="800" fill="#000">'+v.toFixed(1)+'</text></svg>';
 }
 function load(){
-  fetch('/api/mobile/live',{headers:{'Authorization':'Bearer '+tok}}).then(r=>r.json()).then(res=>{
+  var q = admFid ? ('?fid=' + encodeURIComponent(admFid)) : '';
+  fetch('/api/mobile/live'+q,{headers:{'Authorization':'Bearer '+tok}}).then(r=>r.json()).then(res=>{
     if(res.error){ if(res.code===401)logout(); pcState.textContent=res.error; return; }
     pcState.textContent = res.online ? 'LIVE • PC Online' : 'OFFLINE • Last Saved Data';
     var d = res.data;
@@ -415,17 +419,19 @@ const server = http.createServer(async (req, res) => {
     if (!f.active) return sendJson(res, 403, { error: 'Factory license paused' });
     if (!f.mobileSessions) f.mobileSessions = {};
     if (!db.devices) db.devices = [];
-    const devKey = auth.sid || (auth.uid + ':' + (req.headers['user-agent'] || ''));
-    let dev = db.devices.find(x => x.sid === devKey);
-    if (!dev) {
-      const ua = String(req.headers['user-agent'] || '');
-      const lbl = /Android/i.test(ua) ? 'Android Phone' : (/iPhone|iPad/i.test(ua) ? 'Apple iPhone' : 'Web Browser');
-      dev = { sid: devKey, username: dbUser ? dbUser.username : 'user', factoryId: f.id, label: lbl, lastSeen: Date.now(), blocked: false };
-      db.devices.push(dev);
+    if (auth.role !== 'super_admin') {
+      const devKey = auth.sid || (auth.uid + ':' + (req.headers['user-agent'] || ''));
+      let dev = db.devices.find(x => x.sid === devKey);
+      if (!dev) {
+        const ua = String(req.headers['user-agent'] || '');
+        const lbl = /Android/i.test(ua) ? 'Android Phone' : (/iPhone|iPad/i.test(ua) ? 'Apple iPhone' : 'Web Browser');
+        dev = { sid: devKey, username: dbUser ? dbUser.username : 'user', factoryId: f.id, label: lbl, lastSeen: Date.now(), blocked: false };
+        db.devices.push(dev);
+      }
+      dev.lastSeen = Date.now();
+      if (dev.blocked) return sendJson(res, 403, { error: 'Mobile paused by Super Admin', code: 401 });
+      f.mobileSessions[devKey] = Date.now();
     }
-    dev.lastSeen = Date.now();
-    if (dev.blocked) return sendJson(res, 403, { error: 'Mobile paused by Super Admin', code: 401 });
-    f.mobileSessions[devKey] = Date.now();
     const online = f.lastSeen > 0 && (Date.now() - f.lastSeen) < 20000;
     return sendJson(res, 200, { factoryName: f.name, online, data: f.liveSnapshot });
   }
@@ -442,10 +448,9 @@ const server = http.createServer(async (req, res) => {
           Object.keys(sess).forEach(k => { if ((now - sess[k]) >= 30000) delete sess[k]; });
           const devCount = Object.keys(sess).length;
           return {
-            id: f.id, name: f.name, apiKey: f.apiKey, active: f.active,
+            id: f.id, name: f.name, apiKey: f.apiKey, remoteId: f.remoteId || '', active: f.active,
             online: f.lastSeen > 0 && (now - f.lastSeen) < 20000,
-            onlineMobiles: devCount,
-            pcConfig: f.pcConfig || null
+            onlineMobiles: devCount
           };
         }),
         users: db.users.map(u => ({
@@ -470,7 +475,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && uPath === '/api/admin/factory/edit') {
       const b = await readJsonBody(req);
       const f = db.factories.find(x => x.id === b.id);
-      if (f && b.name) { f.name = String(b.name).trim(); saveDb(db); }
+      if (f) {
+        if (b.name) f.name = String(b.name).trim();
+        if (b.remoteId !== undefined) f.remoteId = String(b.remoteId).trim();
+        saveDb(db);
+      }
       return sendJson(res, 200, { ok: true });
     }
     if (req.method === 'POST' && uPath === '/api/admin/factory/config') {
