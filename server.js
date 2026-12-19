@@ -177,7 +177,7 @@ th{color:#94a3b8;font-size:11px;text-transform:uppercase}
     </div>
     <div class="card">
       <h2>Factories (Live Status &amp; License Control)</h2>
-      <table><thead><tr><th>Factory</th><th>ID</th><th>API Key</th><th>PC Status</th><th>License</th><th>Action</th></tr></thead><tbody id="fBody"></tbody></table>
+      <table><thead><tr><th>Factory</th><th>ID</th><th>API Key</th><th>PC Status</th><th>Mobiles</th><th>License</th><th>Action</th></tr></thead><tbody id="fBody"></tbody></table>
     </div>
     <div class="card">
       <h2>Add Factory User / Mobile Login</h2>
@@ -185,7 +185,7 @@ th{color:#94a3b8;font-size:11px;text-transform:uppercase}
       <input id="up" placeholder="Password">
       <select id="uf"></select>
       <button class="green" onclick="addUser()">+ Create Mobile Login</button>
-      <table><thead><tr><th>Username</th><th>Factory</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody id="uBody"></tbody></table>
+      <table><thead><tr><th>Username</th><th>Factory</th><th>Mobile Live</th><th>Status</th><th>Action</th></tr></thead><tbody id="uBody"></tbody></table>
     </div>
   </div>
 </div>
@@ -204,18 +204,21 @@ function doLogin(){
   });
 }
 function logout(){ localStorage.removeItem('fe_adm_tok'); location.reload(); }
-function showPanel(){ loginBox.style.display='none'; panel.style.display='block'; btnOut.style.display='inline-block'; loadAll(); }
+let admTimer = null;
+function showPanel(){ loginBox.style.display='none'; panel.style.display='block'; btnOut.style.display='inline-block'; loadAll(); if(!admTimer) admTimer=setInterval(loadAll, 5000); }
 function loadAll(){
   api('/api/admin/overview').then(d=>{
     if(d.error){ logout(); return; }
-    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
-    uf.innerHTML = d.factories.map(f=>'<option value="'+f.id+'">'+f.name+' ('+f.id+')</option>').join('');
-    uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td>'+u.role+'</td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="'+(u.active?'red':'green')+'" onclick="togU(\\''+u.id+'\\')">'+(u.active?'Disable':'Enable')+'</button></td></tr>').join('');
+    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><b>'+(f.onlineMobiles||0)+'</b> online</td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="editF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\')">Edit</button><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
+    if(!uf.dataset.loaded){ uf.innerHTML = d.factories.map(f=>'<option value="'+f.id+'">'+f.name+' ('+f.id+')</option>').join(''); uf.dataset.loaded='1'; }
+    uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td><span class="pill '+(u.mobileOnline?'on':'off')+'">'+(u.mobileOnline?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="chgPass(\\''+u.id+'\\',\\''+u.username+'\\')">Pass</button><button class="'+(u.active?'red':'green')+'" onclick="togU(\\''+u.id+'\\')">'+(u.active?'Disable':'Enable')+'</button></td></tr>').join('');
   });
 }
-function addFactory(){ if(!fn.value||!fid.value)return; api('/api/admin/factory',{name:fn.value,id:fid.value}).then(()=>{fn.value='';fid.value='';loadAll();}); }
+function addFactory(){ if(!fn.value||!fid.value)return; api('/api/admin/factory',{name:fn.value,id:fid.value}).then(()=>{fn.value='';fid.value='';uf.dataset.loaded='';loadAll();}); }
+function editF(id, cur){ var n=prompt('New Factory Name:', cur||''); if(!n||!n.trim())return; api('/api/admin/factory/edit',{id,name:n.trim()}).then(()=>{uf.dataset.loaded='';loadAll();}); }
 function togF(id){ api('/api/admin/factory/toggle',{id}).then(loadAll); }
 function addUser(){ if(!un.value||!up.value)return; api('/api/admin/user',{username:un.value,password:up.value,factoryId:uf.value}).then(()=>{un.value='';up.value='';loadAll();}); }
+function chgPass(id, uname){ var p=prompt('New Password for '+uname+':'); if(!p||!p.trim())return; api('/api/admin/user/password',{id,password:p.trim()}).then(()=>alert('Password updated for '+uname)); }
 function togU(id){ api('/api/admin/user/toggle',{id}).then(loadAll); }
 if(tok) showPanel();
 </script>
@@ -387,9 +390,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && uPath === '/api/mobile/live') {
-    const user = getAuthUser(req);
-    if (!user) return sendJson(res, 401, { error: 'Session expired', code: 401 });
-    const fid = user.role === 'super_admin' ? (db.factories[0] && db.factories[0].id) : user.factoryId;
+    const auth = getAuthUser(req);
+    if (!auth) return sendJson(res, 401, { error: 'Session expired', code: 401 });
+    const dbUser = db.users.find(u => u.id === auth.uid);
+    if (dbUser) {
+      if (!dbUser.active) return sendJson(res, 403, { error: 'Account disabled by Super Admin', code: 401 });
+      dbUser.lastMobileSeen = Date.now();
+    }
+    const fid = auth.role === 'super_admin' ? (db.factories[0] && db.factories[0].id) : auth.factoryId;
     const f = db.factories.find(x => x.id === fid);
     if (!f) return sendJson(res, 404, { error: 'Factory not found' });
     if (!f.active) return sendJson(res, 403, { error: 'Factory license paused' });
@@ -402,12 +410,17 @@ const server = http.createServer(async (req, res) => {
     if (!user || user.role !== 'super_admin') return sendJson(res, 403, { error: 'Super Admin required' });
 
     if (req.method === 'GET' && uPath === '/api/admin/overview') {
+      const now = Date.now();
       return sendJson(res, 200, {
         factories: db.factories.map(f => ({
           id: f.id, name: f.name, apiKey: f.apiKey, active: f.active,
-          online: f.lastSeen > 0 && (Date.now() - f.lastSeen) < 20000
+          online: f.lastSeen > 0 && (now - f.lastSeen) < 20000,
+          onlineMobiles: db.users.filter(u => u.factoryId === f.id && u.lastMobileSeen && (now - u.lastMobileSeen) < 30000).length
         })),
-        users: db.users.map(u => ({ id: u.id, username: u.username, role: u.role, factoryId: u.factoryId, active: u.active }))
+        users: db.users.map(u => ({
+          id: u.id, username: u.username, role: u.role, factoryId: u.factoryId, active: u.active,
+          mobileOnline: !!(u.lastMobileSeen && (now - u.lastMobileSeen) < 30000)
+        }))
       });
     }
     if (req.method === 'POST' && uPath === '/api/admin/factory') {
@@ -418,6 +431,12 @@ const server = http.createServer(async (req, res) => {
       db.factories.push({ id, name: String(b.name || id), apiKey, active: true, lastSeen: 0, liveSnapshot: null, history: [] });
       saveDb(db);
       return sendJson(res, 200, { ok: true, apiKey });
+    }
+    if (req.method === 'POST' && uPath === '/api/admin/factory/edit') {
+      const b = await readJsonBody(req);
+      const f = db.factories.find(x => x.id === b.id);
+      if (f && b.name) { f.name = String(b.name).trim(); saveDb(db); }
+      return sendJson(res, 200, { ok: true });
     }
     if (req.method === 'POST' && uPath === '/api/admin/factory/toggle') {
       const b = await readJsonBody(req);
@@ -431,6 +450,12 @@ const server = http.createServer(async (req, res) => {
       if (!uname || db.users.some(u => u.username.toLowerCase() === uname.toLowerCase())) return sendJson(res, 400, { error: 'Duplicate username' });
       db.users.push({ id: 'u-' + Date.now(), username: uname, passwordHash: hashPassword(b.password || '123456'), role: 'factory_admin', factoryId: b.factoryId, active: true });
       saveDb(db);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && uPath === '/api/admin/user/password') {
+      const b = await readJsonBody(req);
+      const u = db.users.find(x => x.id === b.id);
+      if (u && b.password) { u.passwordHash = hashPassword(b.password); saveDb(db); }
       return sendJson(res, 200, { ok: true });
     }
     if (req.method === 'POST' && uPath === '/api/admin/user/toggle') {
