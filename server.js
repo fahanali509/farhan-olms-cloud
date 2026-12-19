@@ -273,10 +273,11 @@ body{background:#f8fafc;color:#0f172a;padding-bottom:24px}
 </head>
 <body>
 <div class='hdr'>
-  <div><h1 id='mill'>Farhan OLMS Cloud</h1><div class='sub' id='pcState'>Cloud Live Monitor</div></div>
+  <div><h1 id='mill'>Farhan Electronics</h1><div style='font-size:11px;color:#facc15;font-weight:800'>0321-7600273</div><div class='sub' id='pcState'>Cloud Live Monitor</div></div>
   <div><span class='shift' id='shift'>SHIFT</span> <button id='btnOut' style='display:none;background:#dc2626;color:#fff;border:none;padding:5px 8px;border-radius:5px;font-size:11px;font-weight:700' onclick='logout()'>Exit</button></div>
 </div>
 <div id='loginView' class='lcard'>
+  <div style='font-size:13px;font-weight:800;color:#0284c7'>Farhan Electronics • 0321-7600273</div>
   <h2>Factory Login</h2>
   <p>Apni Factory Admin ID aur Password daalein</p>
   <input id='u' placeholder='Username'>
