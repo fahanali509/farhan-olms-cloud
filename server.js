@@ -208,9 +208,9 @@ function showPanel(){ loginBox.style.display='none'; panel.style.display='block'
 function loadAll(){
   api('/api/admin/overview').then(d=>{
     if(d.error){ logout(); return; }
-    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="'+(f.active?'red':'green')+'" onclick="togF(\''+f.id+'\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
+    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
     uf.innerHTML = d.factories.map(f=>'<option value="'+f.id+'">'+f.name+' ('+f.id+')</option>').join('');
-    uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td>'+u.role+'</td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="'+(u.active?'red':'green')+'" onclick="togU(\''+u.id+'\')">'+(u.active?'Disable':'Enable')+'</button></td></tr>').join('');
+    uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td>'+u.role+'</td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="'+(u.active?'red':'green')+'" onclick="togU(\\''+u.id+'\\')">'+(u.active?'Disable':'Enable')+'</button></td></tr>').join('');
   });
 }
 function addFactory(){ if(!fn.value||!fid.value)return; api('/api/admin/factory',{name:fn.value,id:fid.value}).then(()=>{fn.value='';fid.value='';loadAll();}); }
