@@ -369,7 +369,8 @@ const server = http.createServer(async (req, res) => {
         const f = db.factories.find(x => x.id === user.factoryId);
         if (!f || !f.active) return sendJson(res, 403, { error: 'Factory license paused by Super Admin' });
       }
-      const token = signToken({ uid: user.id, role: user.role, fid: user.factoryId });
+      const sid = crypto.randomBytes(6).toString('hex');
+      const token = signToken({ uid: user.id, sid, role: user.role, fid: user.factoryId });
       return sendJson(res, 200, { token, role: user.role, factoryId: user.factoryId });
     } catch { return sendJson(res, 400, { error: 'Bad request' }); }
   }
@@ -401,6 +402,9 @@ const server = http.createServer(async (req, res) => {
     const f = db.factories.find(x => x.id === fid);
     if (!f) return sendJson(res, 404, { error: 'Factory not found' });
     if (!f.active) return sendJson(res, 403, { error: 'Factory license paused' });
+    if (!f.mobileSessions) f.mobileSessions = {};
+    const devKey = auth.sid || (auth.uid + ':' + (req.headers['user-agent'] || ''));
+    f.mobileSessions[devKey] = Date.now();
     const online = f.lastSeen > 0 && (Date.now() - f.lastSeen) < 20000;
     return sendJson(res, 200, { factoryName: f.name, online, data: f.liveSnapshot });
   }
@@ -412,11 +416,16 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && uPath === '/api/admin/overview') {
       const now = Date.now();
       return sendJson(res, 200, {
-        factories: db.factories.map(f => ({
-          id: f.id, name: f.name, apiKey: f.apiKey, active: f.active,
-          online: f.lastSeen > 0 && (now - f.lastSeen) < 20000,
-          onlineMobiles: db.users.filter(u => u.factoryId === f.id && u.lastMobileSeen && (now - u.lastMobileSeen) < 30000).length
-        })),
+        factories: db.factories.map(f => {
+          const sess = f.mobileSessions || {};
+          Object.keys(sess).forEach(k => { if ((now - sess[k]) >= 30000) delete sess[k]; });
+          const devCount = Object.keys(sess).length;
+          return {
+            id: f.id, name: f.name, apiKey: f.apiKey, active: f.active,
+            online: f.lastSeen > 0 && (now - f.lastSeen) < 20000,
+            onlineMobiles: devCount
+          };
+        }),
         users: db.users.map(u => ({
           id: u.id, username: u.username, role: u.role, factoryId: u.factoryId, active: u.active,
           mobileOnline: !!(u.lastMobileSeen && (now - u.lastMobileSeen) < 30000)
