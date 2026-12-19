@@ -213,20 +213,23 @@ function showPanel(){ loginBox.style.display='none'; panel.style.display='block'
 function loadAll(){
   api('/api/admin/overview').then(d=>{
     if(d.error){ logout(); return; }
-    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><code>'+(f.remoteId||'-')+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><b>'+(f.onlineMobiles||0)+'</b> online</td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="green" style="margin-right:4px" onclick="openLive(\\''+f.id+'\\')">Open Live</button><button class="blue" style="margin-right:4px" onclick="editF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\',\\''+(f.remoteId||'')+'\\')">Edit</button><button class="'+(f.active?'red':'green')+'" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button></td></tr>').join('');
+    fBody.innerHTML = d.factories.map(f=>'<tr><td><b>'+f.name+'</b></td><td><code>'+f.id+'</code></td><td><code>'+f.apiKey+'</code></td><td><code>'+(f.remoteId||'-')+'</code></td><td><span class="pill '+(f.online?'on':'off')+'">'+(f.online?'ONLINE':'OFFLINE')+'</span></td><td><b>'+(f.onlineMobiles||0)+'</b> online</td><td><span class="pill '+(f.active?'on':'off')+'">'+(f.active?'ACTIVE':'PAUSED')+'</span></td><td><button class="green" style="margin-right:4px" onclick="openLive(\\''+f.id+'\\')">Open Live</button><button class="blue" style="margin-right:4px" onclick="editF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\',\\''+(f.remoteId||'')+'\\')">Edit</button><button class="'+(f.active?'red':'green')+'" style="margin-right:4px" onclick="togF(\\''+f.id+'\\')">'+(f.active?'Pause':'Activate')+'</button><button class="red" onclick="delF(\\''+f.id+'\\',\\''+f.name.replace(/'/g,'')+'\\')">Del</button></td></tr>').join('');
     if(!uf.dataset.loaded){ uf.innerHTML = d.factories.map(f=>'<option value="'+f.id+'">'+f.name+' ('+f.id+')</option>').join(''); uf.dataset.loaded='1'; }
-    uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td><span class="pill '+(u.mobileOnline?'on':'off')+'">'+(u.mobileOnline?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="chgPass(\\''+u.id+'\\',\\''+u.username+'\\')">Pass</button><button class="'+(u.active?'red':'green')+'" onclick="togU(\\''+u.id+'\\')">'+(u.active?'Disable':'Enable')+'</button></td></tr>').join('');
-    dBody.innerHTML = (d.devices||[]).length ? d.devices.map(m=>'<tr><td><b>'+m.label+'</b><br><code style="font-size:10px">'+m.sid+'</code></td><td>'+m.username+'</td><td>'+m.factoryId+'</td><td><span class="pill '+(m.online?'on':'off')+'">'+(m.online?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(m.blocked?'off':'on')+'">'+(m.blocked?'PAUSED':'ALLOWED')+'</span></td><td><button class="'+(m.blocked?'green':'red')+'" onclick="togD(\\''+m.sid+'\\')">'+(m.blocked?'Allow':'Pause')+'</button></td></tr>').join('') : '<tr><td colspan="6" style="color:#64748b">Abhi koi mobile connect nahi hua...</td></tr>';
+    uBody.innerHTML = d.users.filter(u=>u.role!=='super_admin').map(u=>'<tr><td><b>'+u.username+'</b></td><td>'+u.factoryId+'</td><td><span class="pill '+(u.mobileOnline?'on':'off')+'">'+(u.mobileOnline?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(u.active?'on':'off')+'">'+(u.active?'ACTIVE':'DISABLED')+'</span></td><td><button class="blue" style="margin-right:4px" onclick="chgPass(\\''+u.id+'\\',\\''+u.username+'\\')">Pass</button><button class="'+(u.active?'red':'green')+'" style="margin-right:4px" onclick="togU(\\''+u.id+'\\')">'+(u.active?'Disable':'Enable')+'</button><button class="red" onclick="delU(\\''+u.id+'\\',\\''+u.username+'\\')">Del</button></td></tr>').join('');
+    dBody.innerHTML = (d.devices||[]).length ? d.devices.map(m=>'<tr><td><b>'+m.label+'</b><br><code style="font-size:10px">'+m.sid+'</code></td><td>'+m.username+'</td><td>'+m.factoryId+'</td><td><span class="pill '+(m.online?'on':'off')+'">'+(m.online?'ONLINE':'Offline')+'</span></td><td><span class="pill '+(m.blocked?'off':'on')+'">'+(m.blocked?'PAUSED':'ALLOWED')+'</span></td><td><button class="'+(m.blocked?'green':'red')+'" style="margin-right:4px" onclick="togD(\\''+m.sid+'\\')">'+(m.blocked?'Allow':'Pause')+'</button><button class="red" onclick="delD(\\''+m.sid+'\\')">Del</button></td></tr>').join('') : '<tr><td colspan="6" style="color:#64748b">Abhi koi mobile connect nahi hua...</td></tr>';
   });
 }
 function addFactory(){ if(!fn.value||!fid.value)return; api('/api/admin/factory',{name:fn.value,id:fid.value}).then(()=>{fn.value='';fid.value='';uf.dataset.loaded='';loadAll();}); }
 function openLive(id){ window.open('/app?fid='+encodeURIComponent(id)+'&adm='+encodeURIComponent(tok), '_blank'); }
 function editF(id, cur, curRid){ var n=prompt('Factory Name:', cur||''); if(n===null)return; var rid=prompt('Remote ID (RustDesk / AnyDesk):', curRid||''); if(rid===null)rid=curRid||''; api('/api/admin/factory/edit',{id,name:n.trim()||cur,remoteId:rid.trim()}).then(()=>{uf.dataset.loaded='';loadAll();}); }
 function togF(id){ api('/api/admin/factory/toggle',{id}).then(loadAll); }
+function delF(id, name){ if(!confirm('Factory "'+name+'" ('+id+') ko delete karna hai?'))return; api('/api/admin/factory/delete',{id}).then(()=>{uf.dataset.loaded='';loadAll();}); }
 function addUser(){ if(!un.value||!up.value)return; api('/api/admin/user',{username:un.value,password:up.value,factoryId:uf.value}).then(()=>{un.value='';up.value='';loadAll();}); }
 function chgPass(id, uname){ var p=prompt('New Password for '+uname+':'); if(!p||!p.trim())return; api('/api/admin/user/password',{id,password:p.trim()}).then(()=>alert('Password updated for '+uname)); }
 function togU(id){ api('/api/admin/user/toggle',{id}).then(loadAll); }
+function delU(id, uname){ if(!confirm('User "'+uname+'" ko delete karna hai?'))return; api('/api/admin/user/delete',{id}).then(loadAll); }
 function togD(sid){ api('/api/admin/device/toggle',{sid}).then(loadAll); }
+function delD(sid){ if(!confirm('Mobile device entry delete karni hai?'))return; api('/api/admin/device/delete',{sid}).then(loadAll); }
 if(tok) showPanel();
 </script>
 </body>
@@ -494,6 +497,14 @@ const server = http.createServer(async (req, res) => {
       if (f) { f.active = !f.active; saveDb(db); }
       return sendJson(res, 200, { ok: true });
     }
+    if (req.method === 'POST' && uPath === '/api/admin/factory/delete') {
+      const b = await readJsonBody(req);
+      db.factories = db.factories.filter(x => x.id !== b.id);
+      db.users = db.users.filter(u => u.role === 'super_admin' || u.factoryId !== b.id);
+      if (db.devices) db.devices = db.devices.filter(m => m.factoryId !== b.id);
+      saveDb(db);
+      return sendJson(res, 200, { ok: true });
+    }
     if (req.method === 'POST' && uPath === '/api/admin/user') {
       const b = await readJsonBody(req);
       const uname = String(b.username || '').trim();
@@ -514,10 +525,22 @@ const server = http.createServer(async (req, res) => {
       if (u && u.role !== 'super_admin') { u.active = !u.active; saveDb(db); }
       return sendJson(res, 200, { ok: true });
     }
+    if (req.method === 'POST' && uPath === '/api/admin/user/delete') {
+      const b = await readJsonBody(req);
+      db.users = db.users.filter(x => x.role === 'super_admin' || x.id !== b.id);
+      saveDb(db);
+      return sendJson(res, 200, { ok: true });
+    }
     if (req.method === 'POST' && uPath === '/api/admin/device/toggle') {
       const b = await readJsonBody(req);
       const m = (db.devices || []).find(x => x.sid === b.sid);
       if (m) { m.blocked = !m.blocked; saveDb(db); }
+      return sendJson(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && uPath === '/api/admin/device/delete') {
+      const b = await readJsonBody(req);
+      if (db.devices) db.devices = db.devices.filter(x => x.sid !== b.sid);
+      saveDb(db);
       return sendJson(res, 200, { ok: true });
     }
   }
